@@ -1,0 +1,13 @@
+import {createApp, h, ref, nextTick} from 'vue';
+import {createPinia} from 'pinia';
+import Phaser from 'phaser';
+const app=createApp({setup(){
+const screen=ref('home'), hero=ref('Ahmed'), host=ref<HTMLElement>(), direction=ref('');
+let game:Phaser.Game|undefined;
+async function start(){
+screen.value='game'; await nextTick();
+game=new Phaser.Game({type:Phaser.AUTO,parent:host.value,width:640,height:480,backgroundColor:'#85b98a',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},physics:{default:'arcade'},scene:{create(){const s=this as any; s.add.rectangle(320,240,100,480,0xe5d4a8);s.add.rectangle(320,240,640,80,0xe5d4a8);s.player=s.add.circle(320,350,14,0x164e35);s.physics.add.existing(s.player);s.player.body.setCollideWorldBounds(true);s.keys=s.input.keyboard.createCursorKeys();s.add.text(12,12,'Cité des Lumières — prototype',{color:'#153c30'});s.add.text(12,38,hero.value,{color:'#153c30'});},update(){const s=this as any;const d=direction.value,k=s.keys,b=s.player.body;b.setVelocity(0);if(k.left.isDown||d==='left')b.setVelocityX(-150);else if(k.right.isDown||d==='right')b.setVelocityX(150);if(k.up.isDown||d==='up')b.setVelocityY(-150);else if(k.down.isDown||d==='down')b.setVelocityY(150);if(b.velocity.length()>150)b.velocity.normalize().scale(150);}}});
+}
+const button=(label:string,action:()=>void)=>h('button',{onClick:action,style:'padding:14px 24px;margin:6px;border:0;border-radius:12px;background:#e5c56e;color:#153c30;font-weight:bold;font-size:16px'},label);
+return ()=>h('main',{style:'text-align:center;padding:16px;max-width:800px;margin:auto'},[h('h1','IMAN LEVELING'),screen.value==='home'?h('section',[h('p','V0.2 — prototype technique'),button('Commencer',()=>screen.value='select')]):screen.value==='select'?h('section',[h('h2','Choisis ton personnage'),...['Ahmed','Aïcha','Youssef','Fatima'].map(n=>button(n,()=>{hero.value=n;start()}))]):h('section',[h('div',{ref:host,style:'width:100%;aspect-ratio:4/3'}),h('div', ['up','left','down','right'].map((d,i)=>h('button',{style:'touch-action:none;padding:18px;margin:4px',onPointerdown:(e:PointerEvent)=>{(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);direction.value=d},onPointerup:()=>direction.value='',onPointercancel:()=>direction.value='',onLostpointercapture:()=>direction.value=''},['↑','←','↓','→'][i]))),button('Accueil',()=>{game?.destroy(true);direction.value='';screen.value='home'})])]);
+}});app.use(createPinia());app.mount('#app');
