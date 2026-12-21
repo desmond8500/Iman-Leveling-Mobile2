@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
-import WorldMap from './world/WorldMap.vue'
+import App from './App.vue'
 
-createApp(WorldMap).mount('#app')
+createApp(App).mount('#app')
+

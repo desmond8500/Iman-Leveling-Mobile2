@@ -3,7 +3,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import Phaser from 'phaser'
 import data from './zones.json'
 const zones = data as [string,string,number,number][]
-const emit = defineEmits<{ (e:'select', id:string):void }>()
+const emit = defineEmits<{ (e:'select', id:string):void; (e:'enter'):void }>()
 import {animateWorld} from './scene.js'
 const layer=ref<HTMLCanvasElement>()
 let fx: ReturnType<typeof animateWorld> | undefined
@@ -62,10 +62,11 @@ onBeforeUnmount(()=>{fx?.stop();observer?.disconnect();game?.destroy(true);redra
     <select aria-label="Destination" :value="current" @change="choose(($event.target as HTMLSelectElement).value)">
       <option v-for="([id,name],i) in zones" :key="id" :value="id">{{i+1}} · {{name}}</option>
     </select>
-  </footer></section>
+  <button v-if="current==='ville'" @click="emit('enter')">Explorer</button></footer></section>
 </template>
 <style scoped>
 .world{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100dvh;background:#102e35;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
-.pins,.stage>canvas{position:absolute;inset:0}footer{display:flex}footer select:last-child{flex:1;min-width:0}.stage{position:relative;min-width:0;overflow:hidden}
+.pins,.stage>canvas{position:absolute;inset:0}footer{display:flex}footer select:last-of-type{flex:1;min-width:0}.stage{position:relative;min-width:0;overflow:hidden}
 select{font:16px system-ui;background:#133c49;color:white;border:none;padding:12px;min-height:48px}
-</style>
+@media(max-width:480px){footer{display:grid;grid-template-columns:1fr 1fr}button{min-height:44px}}</style>
+
