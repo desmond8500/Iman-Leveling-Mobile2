@@ -1,19 +1,24 @@
 {
   "name": "iman-leveling",
-  "version": "0.2.0-alpha.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "mobile:sync": "npm run build && cap sync"
   },
   "dependencies": {
     "vue": "^3.5.0",
     "phaser": "^3.90.0",
-    "pinia": "^3.0.0"
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "@vitejs/plugin-vue": "^5.2.1",
     "vite": "^6.0.0",
     "typescript": "^5.7.0"
   }
