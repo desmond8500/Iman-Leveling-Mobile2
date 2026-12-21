@@ -1,0 +1,69 @@
+<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Iman Leveling • Monde</title>
+<style>body{margin:0;background:#102e35;color:white;font:16px system-ui}main{position:relative;width:min(100vw,calc(200dvh - 132px));margin:auto}img{display:block;width:100%}button{position:absolute;transform:translate(-50%,-50%);width:clamp(19px,4vw,36px);aspect-ratio:1;border-radius:50%;background:#133c49;border:2px solid white;color:white;font-weight:bold;padding:0;cursor:pointer}button.active{background:#b74913}footer{display:flex;justify-content:center;align-items:center;gap:2vw;height:64px}select{min-width:0;font:inherit;padding:10px;border-radius:8px}@media(max-width:500px){b{display:none}}</style>
+<main><canvas style="width:100%;display:block"></canvas></main><footer><select id="heure" aria-label="Heure"><option>Matin</option><option selected>Midi</option><option>Soir</option><option>Nuit</option></select><input type="button" value="Pause"><select aria-label="Destination"></select></footer><script>function animateWorld(canvas,root){
+ const c=canvas.getContext('2d'),bg=new Image(),a=new Image()
+ canvas.width=1774;canvas.height=887
+ bg.src=root+'world.png';a.src=root+'atlas.png'
+ const lamps=[[1648,49],[641,288],[772,259],[943,258],[1069,257],[1418,303],[569,394],[626,466],[1036,409],[1118,361],[1412,389],[1107,525],[1260,582],[833,716],[493,681],[302,497],[414,399],[1280,381],[1469,636],[886,425]]
+ let id,last=-100,phase='Midi',moving=true,t=0
+ function draw(ms){
+ id=requestAnimationFrame(draw)
+ if(ms-last<40||!bg.naturalWidth||!a.naturalWidth)return
+ if(moving)t+=Math.min(80,ms-last)/1000
+ last=ms
+ c.drawImage(bg,0,0)
+ function sprite(i,x,y,w,flip=false){
+ c.save();c.translate(x,y);c.scale(flip?-1:1,1)
+ c.drawImage(a,i%2*627,i<2?0:630,627,i<2?627:624,-w/2,-w/2,w,w);c.restore()
+ }
+ const u=(t/6)%2
+ sprite(0,758+145*(1-Math.abs(u-1)),482+Math.sin(t*12),34,u>1)
+ sprite(1,1010,449,38,true)
+ sprite(1,869,245,34)
+ sprite(0,244,707,29)
+ sprite(3,1490+42*Math.sin(t*.27),190+2*Math.sin(t*2),64)
+ sprite(3,1690,309+Math.sin(t*2),53,true)
+ const k=(t/7)%2
+ sprite(2,847+245*(1-Math.abs(1-k)),769,57,k>1)
+ for(let j=0;j<32;j++){
+ const f=(t+j*.137)%1
+ c.fillStyle=j%2?'#c1ffff':'#ffffff'
+ c.fillRect(885+(j%2?1:-1)*f*(7+j%10),424-4*f*(1-f)*(15+j%20),2,3)
+ }
+ c.fillStyle={Matin:'#ffb96338',Midi:'#00000000',Soir:'#ac365751',Nuit:'#02123ec2'}[phase]
+ c.fillRect(0,0,1774,887)
+ if(phase==='Nuit'||phase==='Soir'){
+ for(const [x,y] of lamps){
+ const r=24+Math.sin(t*2+x),g=c.createRadialGradient(x,y,0,x,y,r)
+ g.addColorStop(0,'#fffbc9');g.addColorStop(.2,'#ffc756b0');g.addColorStop(1,'#ffab3100')
+ c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
+ }}
+ }
+ id=requestAnimationFrame(draw)
+ return {phase(p){phase=p},pause(){moving=!moving},stop(){cancelAnimationFrame(id)}}
+}
+
+const fx=animateWorld(document.querySelector("canvas"),"../../public/assets/world/");document.querySelector("#heure").onchange=e=>fx.phase(e.target.value);document.querySelector("input").onclick=e=>{fx.pause();e.target.value=e.target.value==="Pause"?"Reprendre":"Pause"};
+
+const zones=[
+["foret","Forêt et cascade",160,189],
+["ferme","Village agricole",420,260],
+["universite","Université",870,141],
+["plage","Plage et phare",1470,134],
+["port","Port de pêche",1614,283],
+["hopital","Hôpital",415,380],
+["ville","Centre-ville",851,426],
+["commerces","Centre commercial",1261,375],
+["maisons","Quartier résidentiel",1417,498],
+["ecole","École",207,681],
+["stade","Complexe sportif",490,652],
+["riviere","Berges de la rivière",835,684],
+["station","Station-service",1083,695],
+["gare","Gare ferroviaire",1457,684]
+]
+
+const menu=document.querySelector('select:last-child'),map=document.querySelector('main')
+function select(i){menu.selectedIndex=i;map.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('active',i===j))}
+zones.forEach(([id,name,x,y],i)=>{menu.add(new Option((i+1)+' · '+name,id));const b=document.createElement('button');b.title=name;b.textContent=i+1;b.style.left=x/1774*100+'%';b.style.top=y/887*100+'%';b.onclick=()=>select(i);map.append(b)})
+menu.onchange=()=>select(menu.selectedIndex);select(6)
+</script></html>

@@ -1,3 +1,5 @@
+import {animateWorld} from './world/scene.js';
+import zones from './world/zones.json';
 import {createApp,h,ref,nextTick} from 'vue';
 import {createPinia} from 'pinia';
 import Phaser from 'phaser';
@@ -15,6 +17,27 @@ function route(start:Cell,end:Cell):Cell[]{
 }
 const center=(p:Cell)=>({x:(p.x+.5)*T,y:(p.y+.5)*T});
 const app=createApp({setup(){
+ const hour=ref('Midi'),destination=ref('ville'), paused=ref(false);
+ let fx:ReturnType<typeof animateWorld>|undefined;
+ const bindMap=(node:unknown)=>{
+   fx?.stop();fx=undefined;
+   if(node instanceof HTMLCanvasElement) fx=animateWorld(node,import.meta.env.BASE_URL+'assets/world/');
+ };
+ function world(){
+   return [h('div',{style:'height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center'},[
+     h('div',{style:'position:relative;width:min(100%,calc(200dvh - 136px));aspect-ratio:2'},[
+       h('canvas',{ref:bindMap,width:1774,height:887,style:'display:block;width:100%'}),
+       ...zones.map(([id,name,x,y],i)=>h('button',{title:String(name),'aria-label':String(name),'aria-pressed':destination.value===id,
+         onClick:()=>destination.value=String(id),
+         style:'position:absolute;transform:translate(-50%,-50%);left:'+Number(x)/17.74+'%;top:'+Number(y)/8.87+'%;width:clamp(20px,4vw,36px);aspect-ratio:1;border-radius:50%;padding:0;border:2px solid white;color:white;cursor:pointer;background:'+(destination.value===id?'#b74913':'#133c49')},String(i+1)))
+     ]),
+     h('div',{style:'display:flex;gap:4px;align-items:stretch;max-width:100%;margin:6px 0'},[
+       h('select',{'aria-label':'Destination',style:'min-width:0',value:destination.value,onChange:(e:Event)=>destination.value=(e.target as HTMLSelectElement).value},zones.map(([id,name],i)=>h('option',{value:id},(i+1)+' · '+name))),
+       h('select',{'aria-label':'Heure',value:hour.value,onChange:(e:Event)=>{hour.value=(e.target as HTMLSelectElement).value;fx?.phase(hour.value)}},['Matin','Midi','Soir','Nuit'].map(p=>h('option',{value:p},p))),
+       button(paused.value?'Reprendre':'Pause',()=>{paused.value=!paused.value;fx?.pause()}),button('Retour',home)
+     ])
+   ])];
+ }
  const screen=ref('home'),hero=ref('Ahmed'),host=ref<HTMLElement>(),status=ref('');
  let game:Phaser.Game|undefined;let recenter=()=>{};
  const button=(label:string,fn:()=>void)=>h('button',{onClick:fn,style:'padding:12px 18px;border:0;border-radius:10px;background:#e5c56e;color:#153c30;font-weight:bold;font-size:16px;cursor:pointer'},label);
@@ -38,5 +61,5 @@ const app=createApp({setup(){
  }});}
  function home(){game?.destroy(true);game=undefined;screen.value='home';status.value='';}
  async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status.value='Plein écran navigateur indisponible';}catch{status.value='Plein écran navigateur indisponible';}}
- return ()=>h('main',{style:'position:fixed;inset:0;overflow:hidden;background:#163b32;color:white;font-family:system-ui;touch-action:none'},screen.value==='game'?[h('div',{ref:host,style:'position:absolute;inset:0;touch-action:none'}),h('div',{style:'position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;gap:8px;align-items:center;pointer-events:none'},[h('span',{style:'background:#163b32;padding:10px;border-radius:8px'},hero.value),h('span',{style:'flex:1'}),h('div',{style:'pointer-events:auto;display:flex;gap:6px'},[button('◎',()=>recenter()),button('Plein écran',fullscreen),button('Accueil',home)])]),h('div',{style:'position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;pointer-events:none'},h('span',{style:'background:#163b32;padding:8px;border-radius:8px'},status.value||'Touchez pour avancer · Glissez pour explorer'))]:[h('section',{style:'height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;box-sizing:border-box;background:#163b32'},screen.value==='home'?[h('img',{src:'/homepage.png',alt:'Iman Leveling',style:'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none'}),h('nav',{style:'position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px'},[button('Commencer',()=>screen.value='select'),button('Paramètres',()=>screen.value='settings'),button('Quitter',()=>{screen.value='exit';})])]:screen.value==='settings'?[h('h2','Paramètres'),button('Plein écran',fullscreen),button('Retour',home)]:screen.value==='exit'?[h('h2','À bientôt !'),h('p','Tu peux fermer cet onglet.'),button('Retour',home)]:[h('h2','Choisis ton personnage'),...['Ahmed','Aïcha','Youssef','Fatima'].map(n=>button(n,()=>{hero.value=n;start()})),button('Retour',home)])]);
+ return ()=>h('main',{style:'position:fixed;inset:0;overflow:hidden;background:#163b32;color:white;font-family:system-ui;touch-action:none'},screen.value==='world'?world():screen.value==='game'?[h('div',{ref:host,style:'position:absolute;inset:0;touch-action:none'}),h('div',{style:'position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;gap:8px;align-items:center;pointer-events:none'},[h('span',{style:'background:#163b32;padding:10px;border-radius:8px'},hero.value),h('span',{style:'flex:1'}),h('div',{style:'pointer-events:auto;display:flex;gap:6px'},[button('◎',()=>recenter()),button('Plein écran',fullscreen),button('Accueil',home)])]),h('div',{style:'position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;pointer-events:none'},h('span',{style:'background:#163b32;padding:8px;border-radius:8px'},status.value||'Touchez pour avancer · Glissez pour explorer'))]:[h('section',{style:'height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;box-sizing:border-box;background:#163b32'},screen.value==='home'?[h('img',{src:'/homepage.png',alt:'Iman Leveling',style:'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none'}),h('nav',{style:'position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px'},[button('Commencer',()=>screen.value='select'),button('Carte du monde',()=>{hour.value='Midi';paused.value=false;screen.value='world'}),button('Paramètres',()=>screen.value='settings'),button('Quitter',()=>{screen.value='exit';})])]:screen.value==='settings'?[h('h2','Paramètres'),button('Plein écran',fullscreen),button('Retour',home)]:screen.value==='exit'?[h('h2','À bientôt !'),h('p','Tu peux fermer cet onglet.'),button('Retour',home)]:[h('h2','Choisis ton personnage'),...['Ahmed','Aïcha','Youssef','Fatima'].map(n=>button(n,()=>{hero.value=n;start()})),button('Retour',home)])]);
 }});app.use(createPinia());app.mount('#app');
