@@ -1,6 +1,10 @@
 # Iman Leveling · Monde V2
 
-La carte animée s’ouvre directement. Touchez un repère ou choisissez une des 14 destinations dans le menu. Le sélecteur horaire permet de changer l’éclairage. Choisissez Centre-ville puis Explorer pour lancer « Un livre oublié ». Utilisez les flèches pour suivre les chemins ou les touches 1, 2, 3 pour rejoindre le marché, la bibliothèque et la mosquée. Sur écran tactile, touchez les lieux ou les boutons. Retour à la carte avec Échap. Quitter la scène réinitialise la quête.
+La carte animée s’ouvre directement. Touchez un repère ou choisissez une des 14 destinations dans le menu. Le sélecteur horaire permet de changer l’éclairage. Choisissez Centre-ville puis Explorer pour lancer « Un livre oublié ». Déplacez-vous sur la grille avec les flèches ou touchez le sol. Les raccourcis 1 à 5 et les boutons mènent au marché, à la bibliothèque, à la mosquée, au jardin et au basket. Touchez un personnage pour lui parler ou utilisez E à proximité. Échap ramène à la carte.
+
+La quête compte trois étapes. Les deux conversations facultatives sont accessibles à tout moment. L’étape et la position sont enregistrées localement lors des étapes et à la sortie. La progression reste propre au navigateur ou à l’appareil.
+
+Pour contrôler les accès et les obstacles, lancez `node --experimental-strip-types tests/city.mjs` avec Node 22.6 ou ultérieur.
 
 ## Web
 Node 22, puis `npm install` et `npm run dev`. Construire avec `npm run build`. Netlify publie le dossier dist.

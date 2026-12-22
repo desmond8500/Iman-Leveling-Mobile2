@@ -1,130 +1,155 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import {ref,onMounted,onBeforeUnmount} from 'vue'
 import Phaser from 'phaser'
+import {actor} from './actors'
+import {cells,id,xy,nearest,route,places} from './grid'
 
-const emit = defineEmits<{(e:'back'):void}>()
-const host = ref<HTMLDivElement>()
-const stops = [
-  { name:'Marché', node:4, message:'Awa te confie un livre à rapporter à la bibliothèque.' },
-  { name:'Bibliothèque', node:10, message:'Livre rendu ! Retrouve son propriétaire devant la mosquée.' },
-  { name:'Mosquée', node:7, message:'Merci pour ton aide ! Mission accomplie.' }
-]
-const step = ref(0)
-const message = ref('Un livre oublié · Retrouve Awa au marché.')
-const ready = ref(false)
-let game: Phaser.Game | undefined
-let travel = (_:number)=>{}
-
-// Les segments suivent les escaliers et contournent les jardinières.
-const points = [[870,552],[844,618],[784,781],[618,782],[490,754],
-  [636,497],[457,417],[355,273],[1124,480],[1320,406],[1494,304]]
-const edges = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[0,8],[8,9],[9,10]]
-function route(from:number,to:number){
-  const queue=[[from]], seen=new Set([from])
-  while(queue.length){
-    const path=queue.shift()!, last=path[path.length-1]
-    if(last===to)return path.slice(1)
-    for(const pair of edges){
-      if(!pair.includes(last))continue
-      const next=pair.find(v=>v!==last)!
-      if(!seen.has(next)){seen.add(next);queue.push([...path,next])}
-    }
+const emit=defineEmits<{(e:'back'):void}>()
+const host=ref<HTMLDivElement>()
+const ready=ref(false), step=ref(0), near=ref(-1), speaker=ref(-1)
+const line=ref(''), error=ref(''), saved=ref(true)
+const key='iman:emeraude:livre:v1'
+let at=id(876,540)
+try{
+  const state=JSON.parse(localStorage.getItem(key)||'null')
+  if(state&&cells.has(state.at)&&[0,1,2,3].includes(state.step)){
+    at=state.at;step.value=state.step
   }
-  return []
+}catch{saved.value=false}
+function save(){
+  try{localStorage.setItem(key,JSON.stringify({step:step.value,at}))}
+  catch{saved.value=false}
 }
-class Plaza extends Phaser.Scene {
+let game:Phaser.Game|undefined
+let travel=(_:number)=>{}
+let speak=()=>{}
+const objective=['Retrouve Awa au marché','Apporte le livre à Fatou','Préviens Moussa à la mosquée','Un livre oublié · Quête terminée']
+class Plaza extends Phaser.Scene{
   preload(){
-    const base=import.meta.env.BASE_URL+'assets/world/'
-    this.load.image('city',base+'city.png')
-    this.load.spritesheet('people',base+'atlas.png',{frameWidth:627,frameHeight:627})
-    this.load.on('loaderror',()=>message.value='Chargement impossible. Reviens à la carte et réessaie.')
+    this.load.image('city',import.meta.env.BASE_URL+'assets/world/city.png')
+    this.load.on('loaderror',()=>error.value='Carte indisponible. Réessaie depuis le monde.')
   }
   create(){
+    if(error.value)return
     this.add.image(0,0,'city').setOrigin(0)
-    this.add.image(431,754,'people',1).setOrigin(.5,1).setDisplaySize(86,86)
-    const shadow=this.add.ellipse(870,552,42,12,0x352142,.35)
-    const hero=this.add.image(870,552,'people',0).setOrigin(.5,1).setDisplaySize(90,90)
-    const marks=stops.map(({node},i)=>{
-      const [x,y]=points[node]
-      return this.add.circle(x,y-119,28,0x143c39).setStrokeStyle(4,0xffda77)
-    })
-    marks.forEach((mark,i)=>this.add.text(mark.x,mark.y,String(i+1),
-      {fontSize:'32px',fontStyle:'bold'}).setOrigin(.5))
-    const highlight=()=>marks.forEach((m,i)=>m.setFillStyle(i===step.value?0xb84917:0x143c39))
-    highlight()
-    let at=0, target=0, walking=false
-    const advance=()=>{
-      if(walking)return
-      if(at===target){
-        const i=stops.findIndex(s=>s.node===at)
-        if(i===step.value){
-          message.value=stops[i].message
-          step.value++
-          highlight()
-        }else if(i>=0 && step.value<3)message.value='Prochaine étape · '+stops[step.value].name
-        return
+    const [sx,sy]=xy(at)
+    const hero=actor(this,sx,sy,0xffc622)
+    const npcs=places.map(p=>actor(this,p.x,p.y,p.color,p.style))
+    const marker=this.add.text(0,0,'!',{fontFamily:'sans-serif',fontSize:'24px',fontStyle:'bold',color:'#ffdb65',stroke:'#102e35',strokeThickness:6}).setOrigin(.5).setDepth(900)
+    const goal=this.add.ellipse(0,0,22,10,0xfff2ae,.6).setStrokeStyle(2,0x165451).setVisible(false)
+    const cam=this.cameras.main
+    const fit=()=>cam.setZoom(Math.max(this.scale.width/1774,this.scale.height/887,.75))
+      .setBounds(0,0,1774,887).startFollow(hero.body,true,.18,.18)
+    fit()
+    this.scale.on('resize',fit)
+    let path:number[]=[],dest=-1,x=sx,y=sy,dx=0,dy=0
+    function proximity(){
+      near.value=places.findIndex(p=>Math.hypot(p.x-x,p.y-y)<60)
+      marker.setVisible(step.value<3)
+      if(step.value<3){
+        const p=places[step.value]
+        marker.setPosition(p.x,p.y-72)
       }
-      const next=route(at,target)[0]
-      const [x,y]=points[next]
-      walking=true
-      hero.setFlipX(x<hero.x)
-      this.tweens.add({targets:[hero,shadow],x,y,duration:Math.hypot(hero.x-x,hero.y-y)*3.5,
-        onComplete:()=>{at=next;walking=false;advance()}})
     }
-    travel=node=>{target=node;advance()}
-    const camera=this.cameras.main
-    const resize=()=>{
-      const z=Math.max(this.scale.width/1774,this.scale.height/887,Math.min(.72,this.scale.width/760))
-      camera.setZoom(z).setBounds(0,0,1774,887).startFollow(shadow,true,0.15,0.15)
-    }
-    resize()
-    this.scale.on('resize',resize)
-    this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{
-      const pos=camera.getWorldPoint(p.x,p.y)
-      const mark=marks.findIndex(m=>Math.hypot(m.x-pos.x,m.y-pos.y)<55)
-      if(mark>=0)return travel(stops[mark].node)
-      const distances=points.map(([x,y])=>Math.hypot(x-pos.x,y-pos.y))
-      travel(distances.indexOf(Math.min(...distances)))
-    })
-    this.input.keyboard?.on('keydown',(e:KeyboardEvent)=>{
-      if(e.key==='Escape')emit('back')
-      if(/^[123]$/.test(e.key))travel(stops[Number(e.key)-1].node)
-      const dirs:Record<string,number[]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
-      const dir=dirs[e.key]
-      if(!dir||walking)return
-      const [x,y]=points[at]
-      let best=.25, candidate=at
-      for(const edge of edges.filter(e=>e.includes(at))){
-        const n=edge.find(v=>v!==at)!, dx=points[n][0]-x, dy=points[n][1]-y
-        const score=(dir[0]*dx+dir[1]*dy)/Math.hypot(dx,dy)
-        if(score>best){best=score;candidate=n}
+    proximity()
+    function talk(i:number){
+      if(i<0)return
+      const p=places[i]
+      speaker.value=i
+      line.value=p.line
+      if(i<3&&i===step.value){
+        step.value++
+        save()
+        proximity()
+      }else if(i<3){
+        line.value=i<step.value?['Merci pour ton aide !','Le livre est bien ici.','À bientôt, mon ami !'][i]:
+          'Tu cherches quelqu’un ? Va voir '+places[step.value].who+'.'
       }
-      travel(candidate)
+    }
+    function walk(to:number,i=-1){
+      speaker.value=-1
+      dest=i
+      path=route(at,to)
+      const [gx,gy]=xy(to)
+      goal.setPosition(gx,gy).setVisible(path.length>0)
+    }
+    travel=i=>{
+      const p=places[i]
+      walk(nearest(p.x+(i===3?-36:36),p.y),i)
+    }
+    speak=()=>{
+      if(speaker.value>=0){speaker.value=-1;return}
+      if(near.value>=0){path=[];dest=-1;goal.setVisible(false);talk(near.value)}
+    }
+    this.input.on('pointerdown',(pointer:Phaser.Input.Pointer)=>{
+      const pos=cam.getWorldPoint(pointer.x,pointer.y)
+      const i=places.findIndex(p=>Math.abs(pos.x-p.x)<32&&pos.y>=p.y-88&&pos.y<=p.y+12)
+      if(i>=0)travel(i)
+      else walk(nearest(pos.x,pos.y))
+    })
+    const keyboard=this.input.keyboard
+    const arrows=keyboard?.createCursorKeys()
+    keyboard?.on('keydown',(e:KeyboardEvent)=>{
+      if(e.repeat)return
+      if(e.key==='Escape'){if(speaker.value>=0)speaker.value=-1;else emit('back')}
+      if(e.key.toLowerCase()==='e')speak()
+      if(/^[1-5]$/.test(e.key))travel(Number(e.key)-1)
+    })
+    this.events.on('update',(time:number,delta:number)=>{
+      npcs.forEach((n,i)=>n.body.y=places[i].y+Math.sin(time/430+i)*1.25)
+      const dir=arrows?.left.isDown?-1:arrows?.right.isDown?1:arrows?.up.isDown?-160:arrows?.down.isDown?160:0
+      if(dir){
+        path=[];dest=-1;goal.setVisible(false);speaker.value=-1
+      }
+      const [tx,ty]=xy(at)
+      if(tx===x&&ty===y){
+        const next=dir?at+dir:path.shift()
+        if(next!==undefined&&cells.has(next)){
+          at=next
+        }else{
+          goal.setVisible(false)
+          if(dest>=0&&dest===near.value)talk(dest)
+          dest=-1
+          hero.pose(x,y,dx,dy,0)
+          return
+        }
+      }
+      const [gx,gy]=xy(at),speed=Math.min(12,delta*.27)
+      dx=gx-x;dy=gy-y
+      x+=Phaser.Math.Clamp(dx,-speed,speed)
+      y+=Phaser.Math.Clamp(dy,-speed,speed)
+      hero.pose(x,y,dx,dy,time)
+      if(x===gx&&y===gy)proximity()
     })
     ready.value=true
   }
 }
 onMounted(()=>{
-  game=new Phaser.Game({type:Phaser.AUTO,parent:host.value!,scene:Plaza,
+  game=new Phaser.Game({type:Phaser.AUTO,parent:host.value!,scene:Plaza,pixelArt:true,
     scale:{mode:Phaser.Scale.RESIZE},backgroundColor:'#103530'})
+  window.addEventListener('pagehide',save)
 })
-onBeforeUnmount(()=>game?.destroy(true))
+onBeforeUnmount(()=>{save();window.removeEventListener('pagehide',save);game?.destroy(true)})
 </script>
 <template>
   <main>
-    <header><button @click="emit('back')">‹ Carte</button><span aria-live="polite">{{message}}</span><strong>{{step}}/3</strong></header>
+    <header><button @click="emit('back')">‹ Carte</button><span>{{error||objective[step]}}<small v-if="!saved"> · Sauvegarde indisponible</small></span><strong>{{step}}/3</strong></header>
     <div ref="host" class="play"></div>
-    <nav><button v-for="(stop,i) in stops" :key="stop.node" :disabled="!ready"
-      :class="{next:i===step}" @click="travel(stop.node)">{{i&lt;step?'✓':i+1}} {{stop.name}}</button></nav>
+    <aside v-if="speaker>=0" aria-live="polite"><div><b>{{places[speaker].who}}</b><br>{{line}}</div><button @click="speak">Fermer</button></aside>
+    <button v-else-if="near>=0" class="talk" @click="speak">Parler à {{places[near].who}} · E</button>
+    <nav><button v-for="(p,i) in places" :key="p.name" :disabled="!ready" :class="{next:i===step && step<3}" @click="travel(i)">{{step>i?'✓':i+1}} {{p.name}}</button></nav>
   </main>
 </template>
 <style scoped>
 main{height:100dvh;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#102e35;color:white;font:15px system-ui}
 .play{overflow:hidden;min-width:0;touch-action:none}
-header,nav{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px}
-strong{color:#ffdb83;padding-right:8px}
+header,nav,aside{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px}
+strong,b{color:#ffdb83;padding-right:8px}
 button{background:#20494d;color:white;min-height:44px;padding:4px 9px;border-radius:9px;cursor:pointer;white-space:nowrap}
+nav{flex-wrap:wrap}
 nav button{flex:1}
-button.next{background:#ffdb83;color:#103530}
-@media(max-width:450px){button{font-size:13px;padding:3px}header{font-size:13px}}
+button.next,.talk{background:#ffdb83;color:#103530}
+aside,.talk{position:absolute;bottom:calc(62px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:2}
+aside{background:#102e35;border:2px solid #ffdb83;border-radius:14px;width:min(500px,85vw);padding:12px;box-shadow:0 4px 16px #0005}
+@media(max-width:620px){button{font-size:13px;padding:3px}header{font-size:13px}aside,.talk{bottom:calc(112px + env(safe-area-inset-bottom))}}
 </style>
