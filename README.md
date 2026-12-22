@@ -21,3 +21,6 @@ Près d’Awa, Fatou ou Moussa, choisissez Entrer ou appuyez sur F. Déplacez-vo
 Les images WebP de src/art sont importées par Vite et nommées par empreinte dans dist. Les PNG originaux de public/assets/world restent disponibles pour la démo autonome. La copie automatique du dossier public est désactivée. Importer les nouvelles ressources depuis src.
 
 La carte démarre sans Phaser. Le centre-ville est préparé après affichage du fond, sauf en mode économie de données détecté. La place et le dernier intérieur restent en mémoire pendant la session.
+
+## Objets
+Touchez une étoile ou appuyez sur O pour rejoindre l’objet le plus proche. Choisissez une action dans sa fiche. Fermez avec Échap ou Fermer. Les sept objets ont un suivi local indépendant de la quête et des activités. Un objet utilisé porte une coche. Le lancer au panier reste rejouable.

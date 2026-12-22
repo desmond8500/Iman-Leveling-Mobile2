@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {onBeforeUnmount,onMounted,ref} from 'vue'
+import ObjectCard from './ObjectCard.vue'
+import {hit,decorate,indoors,type Item} from './objects'
 import Phaser from 'phaser'
 import {actor} from './actors'
 import {places} from './grid'
@@ -26,10 +28,15 @@ function answer(i:number){
   feedback.value=room.info
   try{localStorage.setItem(key,'1')}catch{feedback.value+=' Progression locale indisponible.'}
 }
+const objects=indoors[props.index]
+const selected=ref<Item>()
+let useItem=(_:Item)=>{}
+let pending:Item|undefined
 let game:Phaser.Game|undefined
 let visit=()=>{}
 class Interior extends Phaser.Scene{
   create(){
+    useItem=decorate(this,objects)
     this.textures.addImage('room',props.image)
     this.add.image(0,0,'room').setOrigin(0).setDisplaySize(960,540)
     let x=480,y=430,tx=x,ty=y,action=''
@@ -39,22 +46,31 @@ class Interior extends Phaser.Scene{
     this.add.text(480,498,'▼',{fontSize:'24px',color:'#ffe29c',stroke:'#163936',strokeThickness:4}).setOrigin(.5)
     const arrows=this.input.keyboard?.createCursorKeys()
     function target(a:string,bx:number,by:number){
+      selected.value=undefined;pending=undefined
       action=a;tx=Phaser.Math.Clamp(bx,234,726);ty=Phaser.Math.Clamp(by,208,446)
+    }
+    function inspect(o:Item){
+      target('object',o.tx,o.ty)
+      pending=o
     }
     visit=()=>target('quiz',480,326)
     this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{
-      if(quiz.value)return
+      if(quiz.value||selected.value)return
+      const obj=hit(objects,p.x,p.y)
+      if(obj)return inspect(obj)
       if(Math.hypot(p.x-480,p.y-240)<54)visit()
       else if(p.y>=453&&Math.abs(p.x-480)<86)target('exit',480,446)
       else target('',p.x,p.y)
     })
     this.input.keyboard?.on('keydown',(e:KeyboardEvent)=>{
       if(e.repeat)return
+      if(selected.value){if(e.key==='Escape')selected.value=undefined;return}
       if(e.key==='Escape'){if(quiz.value)quiz.value=false;else emit('exit')}
+      if(!quiz.value&&e.key.toLowerCase()==='o')inspect(objects[0])
       if(!quiz.value&&e.key.toLowerCase()==='e')visit()
     })
     this.events.on('update',(t:number,delta:number)=>{
-      if(quiz.value)return
+      if(quiz.value||selected.value)return
       const speed=Math.min(15,delta*.22)
       const dx=arrows?.left.isDown?-1:arrows?.right.isDown?1:0
       const dy=arrows?.up.isDown?-1:arrows?.down.isDown?1:0
@@ -67,6 +83,7 @@ class Interior extends Phaser.Scene{
       hero.pose(x,y,a,b,t)
       mark.setScale(1+Math.sin(t/300)*.08)
       if(x===tx&&y===ty){
+        if(action==='object')selected.value=pending
         if(action==='quiz')open()
         if(action==='exit')emit('exit')
         action=''
@@ -98,6 +115,7 @@ onBeforeUnmount(()=>game?.destroy(true))
         <button class="close" @click="quiz=false">Fermer</button>
       </article>
     </section>
+    <ObjectCard v-if="selected" :item="selected" @close="selected=undefined" @use="useItem" />
   </main>
 </template>
 <style scoped>

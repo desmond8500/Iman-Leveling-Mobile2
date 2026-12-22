@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {ref,onMounted,onBeforeUnmount} from 'vue'
+import ObjectCard from './ObjectCard.vue'
+import {hit,decorate,outside,type Item} from './objects'
 import Phaser from 'phaser'
 import {actor} from './actors'
 import {cells,id,xy,nearest,route,places} from './grid'
@@ -22,6 +24,10 @@ function save(){
   try{localStorage.setItem(key,JSON.stringify({step:step.value,at}))}
   catch{saved.value=false}
 }
+const objects=outside
+const selected=ref<Item>()
+let useItem=(_:Item)=>{}
+let pending:Item|undefined
 let game:Phaser.Game|undefined
 let travel=(_:number)=>{}
 let speak=()=>{}
@@ -34,6 +40,7 @@ function enter(){
 const objective=['Retrouve Awa au marché','Apporte le livre à Fatou','Préviens Moussa à la mosquée','Un livre oublié · Quête terminée']
 class Plaza extends Phaser.Scene{
   create(){
+    useItem=decorate(this,objects)
     this.textures.addImage('city',props.image)
     this.add.image(0,0,'city').setOrigin(0)
     const [sx,sy]=xy(at)
@@ -72,11 +79,16 @@ class Plaza extends Phaser.Scene{
       }
     }
     function walk(to:number,i=-1){
+      pending=undefined;selected.value=undefined
       speaker.value=-1
       dest=i
       path=route(at,to)
       const [gx,gy]=xy(to)
       goal.setPosition(gx,gy).setVisible(path.length>0)
+    }
+    function inspect(o:Item){
+      walk(nearest(o.tx,o.ty))
+      pending=o
     }
     travel=i=>{
       warmRoom(i)
@@ -88,7 +100,10 @@ class Plaza extends Phaser.Scene{
       if(near.value>=0){path=[];dest=-1;goal.setVisible(false);talk(near.value)}
     }
     this.input.on('pointerdown',(pointer:Phaser.Input.Pointer)=>{
+      if(selected.value)return
       const pos=cam.getWorldPoint(pointer.x,pointer.y)
+      const obj=hit(objects,pos.x,pos.y)
+      if(obj)return inspect(obj)
       const i=places.findIndex(p=>Math.abs(pos.x-p.x)<32&&pos.y>=p.y-88&&pos.y<=p.y+12)
       if(i>=0)travel(i)
       else walk(nearest(pos.x,pos.y))
@@ -97,15 +112,22 @@ class Plaza extends Phaser.Scene{
     const arrows=keyboard?.createCursorKeys()
     keyboard?.on('keydown',(e:KeyboardEvent)=>{
       if(e.repeat)return
+      if(selected.value){if(e.key==='Escape')selected.value=undefined;return}
       if(e.key==='Escape'){if(speaker.value>=0)speaker.value=-1;else emit('back')}
+      if(e.key.toLowerCase()==='o'){
+        inspect([...objects].sort((a,b)=>Math.hypot(a.tx-x,a.ty-y)-Math.hypot(b.tx-x,b.ty-y))[0])
+        return
+      }
       if(e.key.toLowerCase()==='f')enter()
       if(e.key.toLowerCase()==='e')speak()
       if(/^[1-5]$/.test(e.key))travel(Number(e.key)-1)
     })
     this.events.on('update',(time:number,delta:number)=>{
       npcs.forEach((n,i)=>n.body.y=places[i].y+Math.sin(time/430+i)*1.25)
+      if(selected.value)return
       const dir=arrows?.left.isDown?-1:arrows?.right.isDown?1:arrows?.up.isDown?-160:arrows?.down.isDown?160:0
       if(dir){
+        pending=undefined
         path=[];dest=-1;goal.setVisible(false);speaker.value=-1
       }
       const [tx,ty]=xy(at)
@@ -115,6 +137,10 @@ class Plaza extends Phaser.Scene{
           at=next
         }else{
           goal.setVisible(false)
+          if(pending){
+            selected.value=pending
+            pending=undefined
+          }
           if(dest>=0&&dest===near.value)talk(dest)
           dest=-1
           hero.pose(x,y,dx,dy,0)
@@ -143,8 +169,9 @@ onBeforeUnmount(()=>{save();window.removeEventListener('pagehide',save);game?.de
     <header><button @click="emit('back')">‹ Carte</button><span>{{error||objective[step]}}<small v-if="!saved"> · Sauvegarde indisponible</small></span><strong>{{step}}/3</strong></header>
     <div ref="host" class="play"></div>
     <aside v-if="speaker>=0" aria-live="polite"><div><b>{{places[speaker].who}}</b><br>{{line}}</div><button class="next" v-if="speaker<3" @click="enter">Entrer</button><button @click="speak">Fermer</button></aside>
-    <div v-else-if="near>=0" class="talk"><button @click="speak">Parler à {{places[near].who}} · E</button><button class="next" v-if="near<3" @click="enter">Entrer · F</button></div>
-    <nav><button v-for="(p,i) in places" :key="p.name" :disabled="!ready" :class="{next:i===step && step<3}" @click="travel(i)">{{step>i?'✓':i+1}} {{p.name}}</button></nav>
+    <div v-else-if="near>=0&&!selected" class="talk"><button @click="speak">Parler à {{places[near].who}} · E</button><button class="next" v-if="near<3" @click="enter">Entrer · F</button></div>
+    <nav :style="{visibility:selected?'hidden':'visible'}"><button v-for="(p,i) in places" :key="p.name" :disabled="!ready" :class="{next:i===step && step<3}" @click="travel(i)">{{step>i?'✓':i+1}} {{p.name}}</button></nav>
+    <ObjectCard v-if="selected" :item="selected" @close="selected=undefined" @use="useItem" />
   </main>
 </template>
 <style scoped>
