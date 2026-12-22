@@ -24,3 +24,8 @@ La carte démarre sans Phaser. Le centre-ville est préparé après affichage du
 
 ## Objets
 Touchez une étoile ou appuyez sur O pour rejoindre l’objet le plus proche. Choisissez une action dans sa fiche. Fermez avec Échap ou Fermer. Les sept objets ont un suivi local indépendant de la quête et des activités. Un objet utilisé porte une coche. Le lancer au panier reste rejouable.
+
+## Lecture à la bibliothèque
+Touchez une étagère, choisissez Livres ou appuyez sur L. Les flèches changent de page et Échap revient aux rayons puis à la salle. La dernière page de chaque ouvrage est conservée sur cet appareil. Le bureau reste réservé au marque-page.
+
+Les cinq livrets de src/books.ts sont embarqués avec la salle. Les passages coraniques et les hadiths sont accompagnés d’un sens approché en français et de références. Pour la relecture éditoriale, consulter [Quran.com](https://quran.com/) et les recueils [al-Bukhari](https://sunnah.com/bukhari) et [Muslim](https://sunnah.com/muslim).

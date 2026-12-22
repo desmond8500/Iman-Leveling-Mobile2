@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {onBeforeUnmount,onMounted,ref} from 'vue'
+import Reader from './Reader.vue'
 import ObjectCard from './ObjectCard.vue'
 import {hit,decorate,indoors,type Item} from './objects'
 import Phaser from 'phaser'
@@ -13,6 +14,11 @@ const room=[
   {file:'library',question:'Tu trouves un livre emprunté par un autre lecteur. À qui le confier ?',choices:['À un passant','À la bibliothécaire'],answer:1,info:'Elle pourra enregistrer le retour et prévenir le lecteur.'},
   {file:'mosque',question:'Quelqu’un prie près de toi. Comment éviter de le déranger ?',choices:['Je parle fort','Je reste discret'],answer:1,info:'Le silence aide chacun à se concentrer.'}
 ][props.index]
+const reading=ref(false)
+function browse(){
+  if(props.index!==1||quiz.value||selected.value)return
+  reading.value=true
+}
 const host=ref<HTMLDivElement>()
 const status=ref('Chargement…')
 const quiz=ref(false), feedback=ref(''), done=ref(false)
@@ -55,7 +61,11 @@ class Interior extends Phaser.Scene{
     }
     visit=()=>target('quiz',480,326)
     this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{
-      if(quiz.value||selected.value)return
+      if(reading.value||quiz.value||selected.value)return
+      if(props.index===1&&(
+        (p.x>355&&p.x<606&&p.y<70)||
+        ((p.x<162||p.x>798)&&(p.y<145||(p.y>210&&p.y<296)||(p.y>356&&p.y<444)))
+      )){browse();return}
       const obj=hit(objects,p.x,p.y)
       if(obj)return inspect(obj)
       if(Math.hypot(p.x-480,p.y-240)<54)visit()
@@ -63,14 +73,15 @@ class Interior extends Phaser.Scene{
       else target('',p.x,p.y)
     })
     this.input.keyboard?.on('keydown',(e:KeyboardEvent)=>{
-      if(e.repeat)return
+      if(e.repeat||reading.value)return
+      if(e.key.toLowerCase()==='l')browse()
       if(selected.value){if(e.key==='Escape')selected.value=undefined;return}
       if(e.key==='Escape'){if(quiz.value)quiz.value=false;else emit('exit')}
       if(!quiz.value&&e.key.toLowerCase()==='o')inspect(objects[0])
       if(!quiz.value&&e.key.toLowerCase()==='e')visit()
     })
     this.events.on('update',(t:number,delta:number)=>{
-      if(quiz.value||selected.value)return
+      if(reading.value||quiz.value||selected.value)return
       const speed=Math.min(15,delta*.22)
       const dx=arrows?.left.isDown?-1:arrows?.right.isDown?1:0
       const dy=arrows?.up.isDown?-1:arrows?.down.isDown?1:0
@@ -101,7 +112,8 @@ onBeforeUnmount(()=>game?.destroy(true))
 <template>
   <main>
     <header><button @click="emit('exit')">‹ Place</button>
-      <strong>{{places[index].name}}</strong>
+      <button v-if="index===1" class="books" @click="browse">Livres · L</button>
+      <strong v-else>{{places[index].name}}</strong>
       <button :disabled="!!status" @click="visit">{{status||(done?'✓ Relire':'Activité · E')}}</button>
     </header>
     <div ref="host" class="stage"></div>
@@ -115,6 +127,7 @@ onBeforeUnmount(()=>game?.destroy(true))
         <button class="close" @click="quiz=false">Fermer</button>
       </article>
     </section>
+    <Reader v-if="reading" @close="reading=false"/>
     <ObjectCard v-if="selected" :item="selected" @close="selected=undefined" @use="useItem" />
   </main>
 </template>
@@ -127,4 +140,6 @@ section{position:fixed;inset:0;display:grid;place-items:center;background:#001a2
 article{width:min(400px,80vw);background:#103832;border:2px solid #ffdb83;border-radius:16px;padding:18px}
 article button{display:block;width:100%;margin-top:6px}
 .close{background:#22554e;color:white}
+.books{background:#d4f1d4;color:#134133}
+@media(max-width:380px){header button{padding:4px;font-size:13px}}
 </style>
