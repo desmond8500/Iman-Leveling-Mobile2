@@ -4,7 +4,7 @@ import Phaser from 'phaser'
 import {actor} from './actors'
 import {cells,id,xy,nearest,route,places} from './grid'
 
-const emit=defineEmits<{(e:'back'):void}>()
+const emit=defineEmits<{(e:'back'):void; (e:'enter',index:number):void}>()
 const host=ref<HTMLDivElement>()
 const ready=ref(false), step=ref(0), near=ref(-1), speaker=ref(-1)
 const line=ref(''), error=ref(''), saved=ref(true)
@@ -23,6 +23,12 @@ function save(){
 let game:Phaser.Game|undefined
 let travel=(_:number)=>{}
 let speak=()=>{}
+function enter(){
+  if(near.value>=0 && near.value<3){
+    save()
+    emit('enter',near.value)
+  }
+}
 const objective=['Retrouve Awa au marché','Apporte le livre à Fatou','Préviens Moussa à la mosquée','Un livre oublié · Quête terminée']
 class Plaza extends Phaser.Scene{
   preload(){
@@ -92,6 +98,7 @@ class Plaza extends Phaser.Scene{
     keyboard?.on('keydown',(e:KeyboardEvent)=>{
       if(e.repeat)return
       if(e.key==='Escape'){if(speaker.value>=0)speaker.value=-1;else emit('back')}
+      if(e.key.toLowerCase()==='f')enter()
       if(e.key.toLowerCase()==='e')speak()
       if(/^[1-5]$/.test(e.key))travel(Number(e.key)-1)
     })
@@ -135,8 +142,8 @@ onBeforeUnmount(()=>{save();window.removeEventListener('pagehide',save);game?.de
   <main>
     <header><button @click="emit('back')">‹ Carte</button><span>{{error||objective[step]}}<small v-if="!saved"> · Sauvegarde indisponible</small></span><strong>{{step}}/3</strong></header>
     <div ref="host" class="play"></div>
-    <aside v-if="speaker>=0" aria-live="polite"><div><b>{{places[speaker].who}}</b><br>{{line}}</div><button @click="speak">Fermer</button></aside>
-    <button v-else-if="near>=0" class="talk" @click="speak">Parler à {{places[near].who}} · E</button>
+    <aside v-if="speaker>=0" aria-live="polite"><div><b>{{places[speaker].who}}</b><br>{{line}}</div><button class="next" v-if="speaker<3" @click="enter">Entrer</button><button @click="speak">Fermer</button></aside>
+    <div v-else-if="near>=0" class="talk"><button @click="speak">Parler à {{places[near].who}} · E</button><button class="next" v-if="near<3" @click="enter">Entrer · F</button></div>
     <nav><button v-for="(p,i) in places" :key="p.name" :disabled="!ready" :class="{next:i===step && step<3}" @click="travel(i)">{{step>i?'✓':i+1}} {{p.name}}</button></nav>
   </main>
 </template>
@@ -148,8 +155,8 @@ strong,b{color:#ffdb83;padding-right:8px}
 button{background:#20494d;color:white;min-height:44px;padding:4px 9px;border-radius:9px;cursor:pointer;white-space:nowrap}
 nav{flex-wrap:wrap}
 nav button{flex:1}
-button.next,.talk{background:#ffdb83;color:#103530}
-aside,.talk{position:absolute;bottom:calc(62px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:2}
-aside{background:#102e35;border:2px solid #ffdb83;border-radius:14px;width:min(500px,85vw);padding:12px;box-shadow:0 4px 16px #0005}
+button.next{background:#ffdb83;color:#103530}
+.talk{display:flex;gap:6px}aside,.talk{position:absolute;bottom:calc(62px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:2}
+aside{flex-wrap:wrap}aside div{flex:1 1 155px}aside{background:#102e35;border:2px solid #ffdb83;border-radius:14px;width:min(500px,85vw);padding:12px;box-shadow:0 4px 16px #0005}
 @media(max-width:620px){button{font-size:13px;padding:3px}header{font-size:13px}aside,.talk{bottom:calc(112px + env(safe-area-inset-bottom))}}
 </style>

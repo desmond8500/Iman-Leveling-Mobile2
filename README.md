@@ -13,3 +13,6 @@ Node 22, puis `npm install` et `npm run dev`. Construire avec `npm run build`. N
 Vérifier l’identifiant com.imanleveling.app avant distribution. Après compilation, initialiser la plateforme souhaitée avec `npx cap add android` ou `npx cap add ios` sur Mac. Utiliser ensuite `npm run mobile:sync`.
 
 La démo autonome dans examples/monde-v2 est indépendante du composant Vue et reprend les mêmes données initiales.
+
+## Intérieurs du centre-ville
+Près d’Awa, Fatou ou Moussa, choisissez Entrer ou appuyez sur F. Déplacez-vous avec les flèches ou touchez le sol. Le point d’interrogation, la touche E ou le bouton Activité ouvre une question. Les réussites sont conservées localement, indépendamment de la quête. Retour à la place avec le bouton Place, la sortie en bas ou Échap.
