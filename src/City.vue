@@ -4,6 +4,8 @@ import Phaser from 'phaser'
 import {actor} from './actors'
 import {cells,id,xy,nearest,route,places} from './grid'
 
+import {warmRoom} from './assets'
+const props=defineProps<{image:HTMLImageElement}>()
 const emit=defineEmits<{(e:'back'):void; (e:'enter',index:number):void}>()
 const host=ref<HTMLDivElement>()
 const ready=ref(false), step=ref(0), near=ref(-1), speaker=ref(-1)
@@ -31,12 +33,8 @@ function enter(){
 }
 const objective=['Retrouve Awa au marché','Apporte le livre à Fatou','Préviens Moussa à la mosquée','Un livre oublié · Quête terminée']
 class Plaza extends Phaser.Scene{
-  preload(){
-    this.load.image('city',import.meta.env.BASE_URL+'assets/world/city.png')
-    this.load.on('loaderror',()=>error.value='Carte indisponible. Réessaie depuis le monde.')
-  }
   create(){
-    if(error.value)return
+    this.textures.addImage('city',props.image)
     this.add.image(0,0,'city').setOrigin(0)
     const [sx,sy]=xy(at)
     const hero=actor(this,sx,sy,0xffc622)
@@ -51,6 +49,7 @@ class Plaza extends Phaser.Scene{
     let path:number[]=[],dest=-1,x=sx,y=sy,dx=0,dy=0
     function proximity(){
       near.value=places.findIndex(p=>Math.hypot(p.x-x,p.y-y)<60)
+      if(dest<0)warmRoom(near.value)
       marker.setVisible(step.value<3)
       if(step.value<3){
         const p=places[step.value]
@@ -80,6 +79,7 @@ class Plaza extends Phaser.Scene{
       goal.setPosition(gx,gy).setVisible(path.length>0)
     }
     travel=i=>{
+      warmRoom(i)
       const p=places[i]
       walk(nearest(p.x+(i===3?-36:36),p.y),i)
     }
@@ -132,7 +132,7 @@ class Plaza extends Phaser.Scene{
   }
 }
 onMounted(()=>{
-  game=new Phaser.Game({type:Phaser.AUTO,parent:host.value!,scene:Plaza,pixelArt:true,
+  game=new Phaser.Game({type:Phaser.CANVAS,parent:host.value!,scene:Plaza,pixelArt:true,
     scale:{mode:Phaser.Scale.RESIZE},backgroundColor:'#103530'})
   window.addEventListener('pagehide',save)
 })

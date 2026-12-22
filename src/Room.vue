@@ -4,7 +4,7 @@ import Phaser from 'phaser'
 import {actor} from './actors'
 import {places} from './grid'
 
-const props=defineProps<{index:number}>()
+const props=defineProps<{index:number,image:HTMLImageElement}>()
 const emit=defineEmits<{(e:'exit'):void}>()
 const room=[
   {file:'market',question:'Le marchand te rend 500 F de trop. Que fais-tu ?',choices:['Je le préviens','Je garde la monnaie'],answer:0,info:'Tu as fait preuve d’honnêteté en lui rendant les 500 F.'},
@@ -29,12 +29,8 @@ function answer(i:number){
 let game:Phaser.Game|undefined
 let visit=()=>{}
 class Interior extends Phaser.Scene{
-  preload(){
-    this.load.image('room',import.meta.env.BASE_URL+'assets/world/'+room.file+'.png')
-    this.load.on('loaderror',()=>status.value='Image indisponible')
-  }
   create(){
-    if(!this.textures.exists('room'))return
+    this.textures.addImage('room',props.image)
     this.add.image(0,0,'room').setOrigin(0).setDisplaySize(960,540)
     let x=480,y=430,tx=x,ty=y,action=''
     const hero=actor(this,x,y,0xffc622)
@@ -80,7 +76,7 @@ class Interior extends Phaser.Scene{
   }
 }
 onMounted(()=>{
-  game=new Phaser.Game({type:Phaser.AUTO,parent:host.value!,scene:Interior,pixelArt:true,
+  game=new Phaser.Game({type:Phaser.CANVAS,parent:host.value!,scene:Interior,pixelArt:true,
     width:960,height:540,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH}})
 })
 onBeforeUnmount(()=>game?.destroy(true))
